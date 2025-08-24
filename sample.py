@@ -84,30 +84,31 @@ def sample_negatives(train_df, method, dataset_id, warnings):
 		threshold = get_threshold(row, method, dataset_id)
 		#low_upper_theshold, hi_upper_theshold = min(row['pos_scores']), max(row['pos_scores'])
 		upper_threshold = row['pos_scores']
-		selected_negs = [n['corpus_id'] for n in negs if n['score'] <= threshold][:config['k']]
+		selected_negs = [n for n in negs if n['score'] <= threshold][:config['k']]
 		top_neg = 	selected_negs[:1] if (config['include_top1'] and len(selected_negs)>0) else []
 		num_samples = (config['kk'] - len(top_neg))
 		if num_samples <= len(selected_negs[len(top_neg):]):
-			row[f'{args.sample_method}-negs'] = top_neg + random.sample(selected_negs[len(top_neg):], k=num_samples)
+			sampled_negs = top_neg + random.sample(selected_negs[len(top_neg):], k=num_samples)
 			warnings.write('Code 0 \n')
 		elif len(selected_negs[len(top_neg):]) > 0:
-			row[f'{args.sample_method}-negs'] = top_neg + random.choices(selected_negs[len(top_neg):], k=num_samples)
+			sampled_negs = top_neg + random.choices(selected_negs[len(top_neg):], k=num_samples)
 			warnings.write('Code 1 \n')
 		else:
 			#lower_pool = [n['corpus_id'] for n in negs if n['score'] <= low_upper_theshold]
 			#higher_pool = [n['corpus_id'] for n in negs if n['score'] <= hi_upper_theshold]
-			default_pool = [n['corpus_id'] for n in negs if n['score'] <= upper_threshold]
+			default_pool = [n for n in negs if n['score'] <= upper_threshold]
 			if len(default_pool) >= num_samples:
-				row[f'{args.sample_method}-negs'] = random.sample(default_pool, num_samples)
+				sampled_negs = random.sample(default_pool, num_samples)
 				warnings.write('Code 2 \n')
 			# elif len(higher_pool) >= num_samples:
 			# 	sampled_negs = random.sample(higher_pool, num_samples)
 			# 	warnings.write('Code 3 \n')
 			else:
-				row[f'{args.sample_method}-negs'] = random.sample([n['corpus_id'] for n in negs][50:], num_samples)
+				sampled_negs = random.sample([n for n in negs][50:], num_samples)
 				warnings.write('Code 5 \n')
 		#row[f'{args.sample_method}-negs'] = sampled_negs
-
+		row[f'{args.sample_method}-negs'] = [n['corpus_id'] for n in sampled_negs]
+		row['neg_scores'] = [n['score'] for n in sampled_negs]
 		return row
 	
 	print('Sampling negatives ...')	
@@ -132,10 +133,11 @@ def build_dataset(dataset_id, args):
 	def add_text(row):
 		row['pos'] = ['\n'.join(corpus_df.loc[row['pos-ids']][passage_content].tolist()).strip()]
 		row['neg'] = ['\n'.join(corpus_df.loc[cid][passage_content].tolist()).strip() for cid in row[neg_colmn]]
+		row['pos_scores'] = [row['pos_scores']]
 		return row
 	
 	print('Adding text ...')
-	train_df = train_df.progress_apply(add_text, axis=1).drop(["query-id", "pos-ids", "score", "pos_scores", "negs"] ,axis=1)
+	train_df = train_df.progress_apply(add_text, axis=1).drop(["query-id", "pos-ids", "score", "negs"] ,axis=1)
 	train_set = Dataset.from_pandas(train_df)
 	return train_set
 
@@ -160,7 +162,7 @@ def main(args):
 
 if __name__ == '__main__':
 	parser = ArgumentParser()
-	parser.add_argument('--repo_id', default='Ehsanl/RetNLMined')
+	parser.add_argument('--repo_id', default='Ehsanl/RetNLMinedkd')
 	parser.add_argument('--sample_method', default='std-topk')
 	args = parser.parse_args()
 	main(args)
