@@ -52,7 +52,6 @@ def add_negatives(topks, corpus_df:pd.DataFrame, train_df:pd.DataFrame, sampling
 
 def build_neg_dataset(hn_model, dataset:Dataset, corpus:Dataset, doc_embeddings, args):
 	corpus_df = corpus.to_pandas().set_index('_id')
-	dataset_df = dataset.to_pandas()
 
 	train_queries = [f'Instruct: {dataset[i]["task_desc"]}\nQuery: {dataset[i]["query"]}' for i in range(len(dataset))]
 	#docs = corpus['text']
@@ -74,8 +73,8 @@ def build_neg_dataset(hn_model, dataset:Dataset, corpus:Dataset, doc_embeddings,
 
 	#json.dump(negs, open(f'{dataset_id}-{args.k}-negs-e5li.json','w'))
 	print('Removing pos ...')
+	dataset_df = dataset.to_pandas()
 	dataset_df = add_negatives(topks, corpus_df, dataset_df)
-
 	dataset_df = dataset_df.set_index('idx') #, sampling_method='perc-topk')
 	#columns = ["query-id", "pos-ids", "score", "query", "pos_scores", "negs", "idx"]
 	dataset_df = Dataset.from_pandas(dataset_df)
